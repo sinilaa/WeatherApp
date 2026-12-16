@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView } from 'react-native';
-import { useState } from 'react';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View, ScrollView, ActivityIndicator } from 'react-native';
+import { useState, useEffect, useRef } from 'react';
+import * as Location from 'expo-location';
 
 // Define the LocationData type to include name, latitude, longitude, and country
 type LocationData = {
@@ -21,12 +22,20 @@ export default function App() {
   const [city, setCity] = useState<string>('');
   const [location, setLocation] = useState<LocationData | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const manualSearch = useRef(false);
 
   const searchCity = async () => {
     // Check if the city input is empty
     if (!city.trim()) {
       return;
     }
+
+    // Set loading state to true while fetching data
+    setLoading(true);
+
+    // Set manualSearch to true to indicate that the user has manually searched for a city
+    manualSearch.current = true;
 
     // Open-Meteo Geocoding API
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=10&language=en&format=json`;
@@ -62,13 +71,81 @@ export default function App() {
         temperatureHourly: weatherData.hourly.temperature_2m,
         timeHourly: weatherData.hourly.time
       });
+
+      // Set loading state to false after fetching data
+      setLoading(false);
+    }
+  };
+
+  const getCurrentLocation = async () => {
+    // Set loading state to true while fetching data
+    setLoading(true);
+
+    // Request permission to access the device's location
+    const { status } = await Location.requestForegroundPermissionsAsync();
+        
+    // If permission is not granted, log an error and return
+    if (status !== 'granted') {
+      setLoading(false);
+      console.error('Permission to access location was denied');
+      return;
     }
 
-  }
+    // Get the current location of the device
+    const currentPlace = await Location.getCurrentPositionAsync({});
+        
+    // Reverse geocode the current location to get location details
+    const places = await Location.reverseGeocodeAsync({
+      latitude: currentPlace.coords.latitude,
+      longitude: currentPlace.coords.longitude,
+    });
+
+    // If there are places returned and the user has not manually searched for a city
+    // set the location and fetch weather data
+    if (places.length > 0 && !manualSearch.current) {
+      const place = places[0];
+
+      // Create a LocationData object with the current location details
+      const currentLocation = {
+        name: place.city ?? place.subregion ?? place.region ?? 'Current location',
+        latitude: currentPlace.coords.latitude,
+        longitude: currentPlace.coords.longitude,
+        country: place.country ?? '',
+      };
+
+      // Save the current location to the state
+      setLocation(currentLocation);
+
+      // Get weather data from Open-Meteo API
+      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${currentLocation.latitude}&longitude=${currentLocation.longitude}&hourly=temperature_2m&current=temperature_2m`;
+      
+      // Fetch weather data
+      const weatherResponse = await fetch(weatherUrl);
+      
+      // Parse weather response
+      const weatherData = await weatherResponse.json();
+      
+      // Save the current and hourly temperature and hourly time to the state
+      setWeather({
+        temperature: weatherData.current.temperature_2m,
+        temperatureHourly: weatherData.hourly.temperature_2m,
+        timeHourly: weatherData.hourly.time
+      });
+    }
+
+    // Set loading state to false after fetching data
+    setLoading(false);
+  };
+
+  // Use useEffect to call getCurrentLocation when the component mounts
+  useEffect(() => {
+    getCurrentLocation();
+  }, []);
 
   return (
     <View style={styles.container}>
 
+      {/*Search row with TextInput for city and a button to trigger search*/}
       <View style={styles.searchRow}>
         <TextInput
           style={styles.input}
@@ -76,12 +153,20 @@ export default function App() {
           value={city}
           onChangeText={setCity}
         />
-
         <TouchableOpacity style={styles.button} onPress={searchCity}>
           <Text style={styles.buttonText}>Search</Text>
         </TouchableOpacity>
       </View>
 
+      {/*Show loading indicator while fetching location or weather data*/}
+      {loading && (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="small" color="#9B8B72" />
+          <Text style={styles.loadingText}>Finding your location...</Text>
+        </View>
+      )}
+      
+      {/*Display location information if available*/}
       {location && (
         <View style={styles.header}>
           <Text style={styles.city}>
@@ -97,6 +182,7 @@ export default function App() {
         </View>
       )}
 
+      {/*Display weather information if available*/}
       {weather && (
         <>
           <View style={styles.currentWeather}>
@@ -145,15 +231,14 @@ export default function App() {
     },
     input: {
       flex: 1,
-      backgroundColor: '#F7F1E9',
+      backgroundColor: '#FFFDF9',
       paddingHorizontal: 15,
-      paddingVertical: 12,
       borderRadius: 12,
       fontSize: 14,
       height: 46,
     },
     button: {
-      backgroundColor: '#D8C6AF',
+      backgroundColor: '#ffe9a7',
       paddingHorizontal: 18,
       height: 46,
       borderRadius: 12,
@@ -210,5 +295,14 @@ export default function App() {
     hourTemp: {
       fontSize: 21,
       color: '#514638',
+    },
+    loadingContainer: {
+      alignItems: 'center',
+      marginBottom: 25,
+    },
+    loadingText: {
+      fontSize: 14,
+      color: '#9B8B79',
+      marginTop: 10,
     },
   });
