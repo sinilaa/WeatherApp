@@ -4,6 +4,7 @@
 
 <p>
    <img src="images/weather-app.png" width="250">
+   <br>
    <em>The first simple version</em>
 </p>
 
