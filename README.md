@@ -2,8 +2,11 @@
 
 ## Description
 
-![Weather App Image](images/weather-app.png)
-*The first simple version*
+<p align="center">
+  <img src="images/weather-app.png" width="200">
+  <br>
+  <em>The first simple version</em>
+</p>
 
 This is a simple React Native Weather application. The application uses the phone's current location to retrieve and display weather information.
 
