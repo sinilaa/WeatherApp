@@ -12,7 +12,7 @@ This is a simple React Native Weather application. The application uses the phon
 
 Users can also search for a city manually to view its current temperature and hourly temperature forecast. The application displays the city name, country, current date, current temperature and hourly temperatures for the next 24 hours.
 
-The application uses Expo Location to access the phone's location and Open-Meteo APIs to retrieve location and weather data.
+The application uses Expo Location to access the phone's location and [Open-Meteo APIs](https://open-meteo.com/) to retrieve location and weather data.
 
 ## Features
 
